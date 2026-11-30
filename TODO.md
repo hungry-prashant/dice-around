@@ -5,9 +5,10 @@ This roadmap is ordered so each stage builds on the previous one. Preserve the e
 ## Current baseline
 
 - Svelte 5 and Vite browser game with local 2-player and 3-player modes.
-- Shared game rules and server-authoritative guest matchmaking for 2- and 3-player online games.
-- A Node.js HTTP and Socket.IO backend with MongoDB-backed guest and linked Google account profiles; no saved match history, rating-based matchmaking, or private rooms yet.
+- Shared game rules and server-authoritative guest matchmaking and private rooms for 2- and 3-player online games.
+- A Node.js HTTP and Socket.IO backend with MongoDB-backed guest and linked Google account profiles; match history and rating-based matchmaking are not implemented.
 - Cloudflare Web Analytics is integrated.
+- The backend is deployed to Render; production Netlify-to-Render configuration still needs end-to-end verification.
 
 ## Implementation principles
 
@@ -39,7 +40,9 @@ This roadmap is ordered so each stage builds on the previous one. Preserve the e
 - [x] Add backend-only MongoDB connection support; configure `MONGODB_URI` in the ignored local `.env` before starting the backend.
 - [x] Define the guest-player document with stable player ID, hashed guest token, default/custom names, timestamps, and a unique default-name index.
 - [x] Keep rooms and match details transient; persist guest player identity and per-mode scores only, as documented in [database-schema.md](./database-schema.md).
-- [ ] Keep the design compatible with the selected free hosting options, but start with a single backend instance. Multi-instance scaling can be added if needed.
+- [x] Configure a single Render web-service deployment in [render.yaml](./render.yaml), including MongoDB configuration and production CORS.
+- [x] Verify the deployed Render health endpoint and Socket.IO polling handshake.
+- [ ] Confirm MongoDB Atlas free-tier limits and production suitability before relying on them.
 
 **Done when:** the backend starts locally, reports health, connects securely to the database, and can be tested independently of the UI.
 
@@ -48,7 +51,8 @@ This roadmap is ordered so each stage builds on the previous one. Preserve the e
 - [x] Choose Google sign-in through Firebase Authentication; verify Firebase ID tokens with the Firebase Admin SDK.
 - [x] Assign each linked account a stable internal player ID, separate from the Firebase UID.
 - [x] Add guest play so users can try local or online games without being forced to create an account.
-- [ ] Define sign-out, session expiry, account unlinking, and display-name behavior.
+- [x] Support signing out when switching Google accounts and enforce/document display-name limits.
+- [ ] Define standalone sign-out, guest/Firebase session expiry, and account-unlinking behavior.
 - [x] Protect account profile APIs and validate linked-account identity for online room actions.
 
 **Done when:** a user can sign in, retain a stable profile across sessions, and still play as a guest where supported.
@@ -69,12 +73,13 @@ This roadmap is ordered so each stage builds on the previous one. Preserve the e
 - [x] Show the active mode's guest rating, tier, and placement progress in player-tab profiles; keep ratings authoritative on the server.
 - [x] Add private rooms that players can create and join using a room code; support the agreed 2- or 3-player capacity.
 - [x] Add room states such as waiting, playing, finished, and expired, plus a clear ready/start flow.
-- [ ] Use Socket.IO or an equivalent real-time transport on a host that supports persistent WebSocket connections.
-- [ ] Validate every requested action on the server. Generate dice rolls and enforce turns, timers, movement, and win conditions on the server.
-- [ ] Broadcast versioned game-state updates so clients can detect stale or missed updates.
-- [ ] Handle disconnects and reconnects with a defined grace period and send the current authoritative state when a player rejoins.
-- [ ] Prevent duplicate or out-of-turn actions; use room membership and authorization checks for every command.
-- [ ] Keep room codes hard to guess, rate-limit room joining, and expire abandoned rooms.
+- [x] Deploy Socket.IO on the Render Node service and verify its polling handshake.
+- [x] Validate requested actions on the server; generate dice rolls and enforce turns, timers, movement, and wins server-side.
+- [x] Broadcast versioned snapshots so clients can detect stale or missed updates.
+- [x] Handle disconnects/reconnects with a grace period and restore the current authoritative room state on reconnect.
+- [x] Prevent duplicate or out-of-turn actions and authorize commands against room membership.
+- [x] Generate hard-to-guess room codes, rate-limit room joining, and expire abandoned rooms.
+- [ ] Set `VITE_BACKEND_URL` in Netlify's production build environment and verify room creation and a full match from the deployed site.
 
 **Done when:** players on separate devices can finish a game together, reconnect without losing the match, and cannot advance the game by sending invalid client state.
 
@@ -92,11 +97,12 @@ This roadmap is ordered so each stage builds on the previous one. Preserve the e
 
 ### 7. Reliability, security, and release readiness
 
-- [ ] Add automated tests across the rules engine, backend APIs, authentication, database writes, and real-time room flows.
+- [x] Add automated tests across the rules engine, backend APIs, authentication configuration, database writes, and real-time room flows.
 - [ ] Verify authorization, input validation, rate limits, secret handling, and safe error reporting.
 - [ ] Test expired sessions, stale room state, server restarts, abandoned rooms, and simultaneous/duplicate player actions.
-- [ ] Add operational logging and a documented backup/retention approach for player and match data.
-- [ ] Confirm free-tier database and hosting limits, WebSocket support, and expected idle/sleep behavior before choosing production services.
+- [x] Add operational logging and document that match history is not persisted and active rooms are transient.
+- [ ] Define and verify a backup/retention approach for persisted player data.
+- [x] Confirm Render WebSocket support and document free-service idle/sleep behavior.
 - [ ] Add a shared real-time adapter (for example, Redis) only if the backend is scaled to multiple instances; MongoDB persistence alone does not coordinate Socket.IO broadcasts between instances.
 
 **Done when:** the release has repeatable test coverage, documented operations, and no reliance on client-trusted game outcomes.
