@@ -768,8 +768,8 @@ export function attachOnlineGame(io, {
       respond(acknowledge, requestId, false, errorResponse('ROOM_NOT_FULL', 'Wait until every seat is filled.'));
       return;
     }
-    if (!room.players.every((entry) => entry.ready && entry.connection === 'connected')) {
-      respond(acknowledge, requestId, false, errorResponse('PLAYERS_NOT_READY', 'Every player must be ready and connected.'));
+    if (!room.players.every((entry) => entry.connection === 'connected')) {
+      respond(acknowledge, requestId, false, errorResponse('PLAYER_RECONNECTING', 'Wait for every player to reconnect.', room.revision));
       return;
     }
 

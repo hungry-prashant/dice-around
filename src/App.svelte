@@ -112,7 +112,6 @@
   let onlineResult = $derived(onlineSnapshot?.game?.result ?? null);
   let onlineWinners = $derived((onlineResult?.winnerSeats ?? []).map((seat) => playerNames[seat - 1]));
   let privateRoomIsHost = $derived(onlineSnapshot?.room?.hostSeat === onlineSeat);
-  let privateRoomIsReady = $derived(onlineSnapshot?.players?.find((player) => player.seat === onlineSeat)?.ready === true);
   let gameOver = $derived(gameState.winner !== null || (onlineMode && onlineResult !== null));
   let moving = $state(false);
   let hopping = $state(false);
@@ -618,23 +617,6 @@
     } catch (error) {
       console.error('Could not copy private room code:', error);
       roomActionMessage = 'Could not copy the room code. Please select and copy it.';
-    }
-  }
-
-  async function setPrivateRoomReady(ready) {
-    if (!onlineMatchId || !onlineSnapshot) return;
-    try {
-      const response = await emitOnlineWithAck('room:ready', {
-        protocolVersion: 1,
-        requestId: nextOnlineRequestId(),
-        matchId: onlineMatchId,
-        expectedRevision: onlineSnapshot.revision,
-        ready,
-      });
-      if (!response?.ok) throw new Error(response?.error?.message || 'Could not update ready status.');
-    } catch (error) {
-      onlineError = error.message;
-      setGameMessage(onlineError);
     }
   }
 
@@ -1295,13 +1277,15 @@
             </div>
             {#if roomActionMessage}<small class="room-action-message">{roomActionMessage}</small>{/if}
             {#each onlineSnapshot?.players ?? [] as roomPlayer}
-              <small>{roomPlayer.displayName} — {roomPlayer.ready ? 'Ready' : 'Not ready'}{roomPlayer.seat === onlineSnapshot?.room?.hostSeat ? ' · Host' : ''}</small>
+              <small>{roomPlayer.displayName}{roomPlayer.seat === onlineSnapshot?.room?.hostSeat ? ' · Host' : ''}{roomPlayer.connection !== 'connected' ? ' · Reconnecting…' : ''}</small>
             {/each}
-            <button class="online-secondary-button" type="button" onclick={() => setPrivateRoomReady(!privateRoomIsReady)}>
-              {privateRoomIsReady ? 'Set not ready' : 'Ready'}
-            </button>
             {#if privateRoomIsHost}
-              <button class="online-primary-button" type="button" onclick={startPrivateRoom} disabled={(onlineSnapshot?.room?.readySeats?.length ?? 0) !== onlineSnapshot?.room?.capacity}>
+              <button
+                class="online-primary-button"
+                type="button"
+                onclick={startPrivateRoom}
+                disabled={(onlineSnapshot?.players?.length ?? 0) !== onlineSnapshot?.room?.capacity || (onlineSnapshot?.players ?? []).some((roomPlayer) => roomPlayer.connection !== 'connected')}
+              >
                 Start match
               </button>
             {:else}

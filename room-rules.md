@@ -4,7 +4,7 @@ These are the proposed first-release rules for private online rooms.
 
 ## Creating and joining a room
 
-- A player creates a private room and selects a fixed capacity of **2 or 3 players**. The room starts only when all player seats are filled and the host starts the match.
+- A player creates a private room and selects a fixed capacity of **2 or 3 players**. The host can start the match once all player seats are filled and connected; players do not need a separate ready confirmation.
 - Generate a six-character uppercase code using `A-H`, `J-N`, `P-Z`, and `2-9`, excluding easily confused characters such as `I`, `O`, `0`, and `1`.
 - Generate codes with a secure random source, rate-limit join attempts, and invalidate a code when its room closes.
 - A room code is an invitation to join a player seat, not permission to bypass player identity or room-state checks.

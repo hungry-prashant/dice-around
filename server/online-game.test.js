@@ -112,6 +112,15 @@ describe('online matchmaking and turns', () => {
       assert.equal(hostSnapshot.room.hostSeat, 1);
       assert.equal(hostSnapshot.room.roomCode, created.roomCode);
 
+      const earlyStart = await emitWithAck(host, 'room:start', {
+        protocolVersion: 1,
+        requestId: 'private-start-too-early',
+        matchId: created.matchId,
+        expectedRevision: hostSnapshot.revision,
+      });
+      assert.equal(earlyStart.ok, false);
+      assert.equal(earlyStart.error.code, 'ROOM_NOT_FULL');
+
       const guestSnapshotEvent = waitForEvent(guest, 'room:snapshot');
       const joined = await emitWithAck(guest, 'room:join', {
         protocolVersion: 1,
@@ -125,37 +134,13 @@ describe('online matchmaking and turns', () => {
       assert.equal(guestSnapshot.room.status, 'waiting');
       assert.equal(guestSnapshot.players.length, 2);
 
-      const hostReadySnapshot = waitForEvent(host, 'room:snapshot', (snapshot) => snapshot.revision > hostSnapshot.revision);
-      const guestHostReadySnapshot = waitForEvent(guest, 'room:snapshot', (snapshot) => snapshot.room.readySeats?.length === 1);
-      const hostReady = await emitWithAck(host, 'room:ready', {
-        protocolVersion: 1,
-        requestId: 'host-ready',
-        matchId: created.matchId,
-        expectedRevision: guestSnapshot.revision,
-        ready: true,
-      });
-      assert.equal(hostReady.ok, true);
-      const [hostReadyState, guestReadyState] = await Promise.all([hostReadySnapshot, guestHostReadySnapshot]);
-
-      const guestReadySnapshot = waitForEvent(guest, 'room:snapshot', (snapshot) => snapshot.room.readySeats?.length === 2);
-      const guestReady = await emitWithAck(guest, 'room:ready', {
-        protocolVersion: 1,
-        requestId: 'guest-ready',
-        matchId: joined.matchId,
-        expectedRevision: guestReadyState.revision,
-        ready: true,
-      });
-      assert.equal(guestReady.ok, true);
-      const readySnapshot = await guestReadySnapshot;
-      assert.equal(readySnapshot.room.readySeats.length, 2);
-
       const hostStartedSnapshot = waitForEvent(host, 'room:snapshot', (snapshot) => snapshot.room.status === 'playing');
       const guestStartedSnapshot = waitForEvent(guest, 'room:snapshot', (snapshot) => snapshot.room.status === 'playing');
       const started = await emitWithAck(host, 'room:start', {
         protocolVersion: 1,
         requestId: 'private-start',
         matchId: created.matchId,
-        expectedRevision: readySnapshot.revision,
+        expectedRevision: guestSnapshot.revision,
       });
       assert.equal(started.ok, true);
       const [hostPlaying, guestPlaying] = await Promise.all([hostStartedSnapshot, guestStartedSnapshot]);

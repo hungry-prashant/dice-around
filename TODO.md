@@ -72,7 +72,7 @@ This roadmap is ordered so each stage builds on the previous one. Preserve the e
 - [x] Connect online gameplay to server-issued snapshots and server-generated dice rolls, with focused Socket.IO integration tests.
 - [x] Show the active mode's guest rating, tier, and placement progress in player-tab profiles; keep ratings authoritative on the server.
 - [x] Add private rooms that players can create and join using a room code; support the agreed 2- or 3-player capacity.
-- [x] Add room states such as waiting, playing, finished, and expired, plus a clear ready/start flow.
+- [x] Add room states such as waiting, playing, finished, and expired, with a host-managed start once all seats are filled and connected.
 - [x] Deploy Socket.IO on the Render Node service and verify its polling handshake.
 - [x] Validate requested actions on the server; generate dice rolls and enforce turns, timers, movement, and wins server-side.
 - [x] Broadcast versioned snapshots so clients can detect stale or missed updates.
