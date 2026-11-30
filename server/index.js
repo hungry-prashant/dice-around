@@ -80,5 +80,8 @@ async function startBackend() {
 
 startBackend().catch((error) => {
   console.error(`Dice Around backend failed: ${error.message}`);
+  if (error.cause instanceof Error) {
+    console.error(`MongoDB initialization cause: ${error.cause.name}: ${error.cause.message}`);
+  }
   process.exitCode = 1;
 });
