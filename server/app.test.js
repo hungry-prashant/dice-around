@@ -24,6 +24,7 @@ describe('backend HTTP API', () => {
   before(async () => {
     server = createApiServer({
       checkDatabase: async () => databaseReady,
+      corsOrigins: ['https://dice-around.netlify.app'],
       guestStore: {
         async getOrCreateGuest(token) {
           requestedGuestToken = token;
@@ -93,6 +94,37 @@ describe('backend HTTP API', () => {
     databaseReady = true;
   });
 
+  it('allows the configured frontend to make account API requests cross-origin', async () => {
+    const origin = 'https://dice-around.netlify.app';
+    const preflight = await fetch(`${baseUrl}/api/profile/link`, {
+      method: 'OPTIONS',
+      headers: {
+        origin,
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'authorization,x-guest-token',
+        connection: 'close',
+      },
+    });
+
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get('access-control-allow-origin'), origin);
+    assert.equal(preflight.headers.get('access-control-allow-methods'), 'GET, POST, OPTIONS');
+    assert.equal(
+      preflight.headers.get('access-control-allow-headers'),
+      'authorization, content-type, x-guest-token',
+    );
+
+    const disallowed = await fetch(`${baseUrl}/api/profile/link`, {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'https://not-dice-around.example',
+        'access-control-request-method': 'POST',
+        connection: 'close',
+      },
+    });
+    assert.equal(disallowed.headers.get('access-control-allow-origin'), null);
+  });
+
   it('rejects non-GET health requests', async () => {
     const response = await fetch(`${baseUrl}/health`, {
       method: 'POST',
@@ -108,12 +140,14 @@ describe('backend HTTP API', () => {
     const response = await fetch(`${baseUrl}/api/profile`, {
       headers: {
         authorization: `Bearer ${guestToken}`,
+        origin: 'https://dice-around.netlify.app',
         connection: 'close',
       },
     });
 
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('access-control-allow-origin'), 'https://dice-around.netlify.app');
     assert.equal(requestedGuestToken, guestToken);
     assert.deepEqual(await response.json(), {
       player: {

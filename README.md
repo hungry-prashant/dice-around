@@ -81,6 +81,12 @@ Vite prints the local development URL, usually `http://localhost:5173`, and prox
 
 The backend listens on `http://127.0.0.1:3001` by default and exposes `GET /health`; it reports not-ready until MongoDB responds to a ping. Configure `MONGODB_URI` and optionally `MONGODB_DATABASE` in `.env`, along with `HOST`, `PORT`, and comma-separated `CORS_ORIGINS`. Vite derives its proxy target from `HOST` and `PORT`; set `SOCKET_PROXY_TARGET` only when Vite should proxy to a different backend origin. The backend does not start without a valid MongoDB connection string, and invalid settings fail with a clear error.
 
+### Deploying the online backend
+
+Netlify serves the frontend but does not run this Node.js/Socket.IO backend. A Render Blueprint is provided in [render.yaml](./render.yaml); create a Blueprint from this repository and provide `MONGODB_URI` when prompted. The service binds to Render's `PORT`, exposes `/health`, and allows requests from the production Netlify origin. Confirm that your MongoDB deployment permits connections from the backend host. Add Firebase Admin credentials in Render only if Google account linking is enabled.
+
+After Render creates the service, set `VITE_BACKEND_URL` to its HTTPS origin in the Netlify site's build environment and trigger a new deploy. The frontend uses this origin for both API and Socket.IO requests. Leave it unset for local development, where Vite proxies these requests to the local backend. Do not put backend secrets in `VITE_` variables. The Blueprint uses Render's free plan; free services may spin down when idle, and active in-memory rooms are lost whenever the backend restarts.
+
 ### Player profile API
 
 `GET /api/profile` returns the authenticated guest's identity, 2-player and 3-player ratings, tiers, placement progress, and completed rated-game counts. Send the guest token received in `guest:session` as a bearer token:

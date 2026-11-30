@@ -21,6 +21,8 @@
     subscribeToFirebaseUser,
   } from './firebase-auth.js';
 
+  const backendOrigin = import.meta.env.VITE_BACKEND_URL?.trim().replace(/\/+$/, '') ?? '';
+  const backendApiUrl = (path) => `${backendOrigin}${path}`;
   const FAN_START_POSITION = { x: 90, y: 240 };
   const FAN_SPACE_X = [250, 335, 420, 505, 590, 675, 760];
   const DICE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
@@ -492,7 +494,7 @@
       await loadAccountProfile(firebaseAuth.currentUser);
     }
     if (!onlineSocket) {
-      onlineSocket = io({
+      onlineSocket = io(backendOrigin || undefined, {
         autoConnect: false,
       });
       onlineSocket.auth = (callback) => {
@@ -833,7 +835,7 @@
       const idToken = await user.getIdToken();
       const guestToken = localStorage.getItem('dice-around-guest-token') ?? crypto.randomUUID();
       localStorage.setItem('dice-around-guest-token', guestToken);
-      const linkStatusResponse = await fetch('/api/profile/link-status', {
+      const linkStatusResponse = await fetch(backendApiUrl('/api/profile/link-status'), {
         headers: {
           authorization: `Bearer ${idToken}`,
           'x-guest-token': guestToken,
@@ -851,7 +853,7 @@
         || firebaseAuth?.currentUser?.uid !== user.uid) return;
       guestProfileLinked = linkStatus.linked === true;
 
-      const response = await fetch('/api/account/profile', {
+      const response = await fetch(backendApiUrl('/api/account/profile'), {
         headers: { authorization: `Bearer ${idToken}` },
       });
       const body = await response.json();
@@ -885,7 +887,7 @@
       localStorage.setItem('dice-around-guest-token', guestToken);
 
       const idToken = await user.getIdToken();
-      const response = await fetch('/api/profile/link', {
+      const response = await fetch(backendApiUrl('/api/profile/link'), {
         method: 'POST',
         headers: {
           authorization: `Bearer ${idToken}`,

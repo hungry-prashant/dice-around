@@ -21,6 +21,7 @@ async function startBackend() {
     },
     guestStore: mongo.guestStore,
     verifyAccountToken,
+    corsOrigins,
   });
   const io = new Server(server, {
     path: '/socket.io',

@@ -49,9 +49,28 @@ export function createApiServer({
   checkDatabase = async () => false,
   guestStore,
   verifyAccountToken,
+  corsOrigins = [],
 } = {}) {
   return createServer((request, response) => {
     const pathname = new URL(request.url || '/', 'http://localhost').pathname;
+    const requestOrigin = request.headers.origin;
+    const corsAllowed = typeof requestOrigin === 'string' && corsOrigins.includes(requestOrigin);
+
+    if (corsAllowed) {
+      response.setHeader('access-control-allow-origin', requestOrigin);
+      response.setHeader('vary', 'Origin');
+    }
+
+    if (request.method === 'OPTIONS' && pathname.startsWith('/api/')) {
+      if (corsAllowed) {
+        response.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
+        response.setHeader('access-control-allow-headers', 'authorization, content-type, x-guest-token');
+        response.setHeader('access-control-max-age', '600');
+      }
+      response.writeHead(204);
+      response.end();
+      return;
+    }
 
     if (pathname === '/api/profile') {
       if (request.method !== 'GET') {
