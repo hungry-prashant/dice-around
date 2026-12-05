@@ -20,9 +20,15 @@ body {
   min-height: 100vh;
   margin: 0;
   color: var(--ink);
-  background-color: #f5f6f1;
-  background-image: radial-gradient(#d9ddd5 0.7px, transparent 0.7px);
-  background-size: 20px 20px;
+  background-color: #edf2e9;
+  background-image:
+    radial-gradient(ellipse at 10% 12%, rgb(255 195 104 / 24%), transparent 34rem),
+    radial-gradient(ellipse at 92% 16%, rgb(105 164 220 / 19%), transparent 38rem),
+    radial-gradient(ellipse at 78% 88%, rgb(116 183 123 / 20%), transparent 40rem),
+    radial-gradient(ellipse at 18% 82%, rgb(225 126 116 / 12%), transparent 32rem),
+    radial-gradient(#c8d3c4 0.7px, transparent 0.7px);
+  background-attachment: fixed;
+  background-size: auto, auto, auto, auto, 22px 22px;
 }
 
 main.game-shell {

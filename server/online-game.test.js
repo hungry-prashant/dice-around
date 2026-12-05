@@ -312,6 +312,92 @@ describe('online matchmaking and turns', () => {
     }
   });
 
+  it('allows players to start another online game after reconnecting to a finished match', async () => {
+    const testConnection = await createTestConnection();
+    try {
+      const first = await connectClient(testConnection);
+      const second = await connectClient(testConnection);
+      const third = await connectClient(testConnection);
+      const roomHost = await connectClient(testConnection);
+      const secondIdentity = await second.guestSession;
+      const thirdIdentity = await third.guestSession;
+      const firstJoined = waitForEvent(first, 'match:joined');
+      const secondJoined = waitForEvent(second, 'match:joined');
+      const thirdJoined = waitForEvent(third, 'match:joined');
+      const firstInitialSnapshot = waitForEvent(first, 'room:snapshot');
+      const secondInitialSnapshot = waitForEvent(second, 'room:snapshot');
+      const thirdInitialSnapshot = waitForEvent(third, 'room:snapshot');
+
+      await emitWithAck(first, 'matchmaking:join', queueRequest('finished-match-1', 3, 'Red'));
+      await emitWithAck(second, 'matchmaking:join', queueRequest('finished-match-2', 3, 'Blue'));
+      await emitWithAck(third, 'matchmaking:join', queueRequest('finished-match-3', 3, 'Green'));
+      const [firstMatch, secondMatch, thirdMatch, firstSnapshot, secondSnapshot, thirdSnapshot] = await Promise.all([
+        firstJoined,
+        secondJoined,
+        thirdJoined,
+        firstInitialSnapshot,
+        secondInitialSnapshot,
+        thirdInitialSnapshot,
+      ]);
+      assert.equal(firstMatch.matchId, secondMatch.matchId);
+      assert.equal(firstMatch.matchId, thirdMatch.matchId);
+      assert.deepEqual(firstSnapshot, secondSnapshot);
+      assert.deepEqual(firstSnapshot, thirdSnapshot);
+
+      const finishedSnapshot = waitForEvent(
+        second,
+        'room:snapshot',
+        (snapshot) => snapshot.room.status === 'finished',
+      );
+      const leaveResponse = await emitWithAck(first, 'room:leave', {
+        protocolVersion: 1,
+        requestId: 'finished-match-forfeit',
+        matchId: firstMatch.matchId,
+        expectedRevision: firstSnapshot.revision,
+      });
+      assert.equal(leaveResponse.ok, true);
+      await finishedSnapshot;
+
+      const privateRoom = await emitWithAck(roomHost, 'room:create', {
+        protocolVersion: 1,
+        requestId: 'finished-match-new-private-room',
+        playerCount: 2,
+        timerEnabled: false,
+        displayName: 'Host',
+      });
+      assert.equal(privateRoom.ok, true);
+      const joinResponse = await emitWithAck(second, 'room:join', {
+        protocolVersion: 1,
+        requestId: 'finished-match-join-private-room',
+        roomCode: privateRoom.roomCode,
+        displayName: 'Blue',
+      });
+      assert.equal(joinResponse.ok, true);
+
+      first.disconnect();
+      third.disconnect();
+      const reconnected = await connectClient(testConnection, thirdIdentity.guestToken);
+      await reconnected.guestSession;
+
+      const rematchResponse = await emitWithAck(
+        reconnected,
+        'matchmaking:join',
+        queueRequest('finished-match-rematch', 2, 'Green'),
+      );
+      assert.equal(rematchResponse.ok, true);
+      assert.equal(rematchResponse.status, 'searching');
+      assert.equal(
+        (await emitWithAck(reconnected, 'matchmaking:cancel', {
+          protocolVersion: 1,
+          requestId: 'finished-match-rematch-cancel',
+        })).ok,
+        true,
+      );
+    } finally {
+      await testConnection.close();
+    }
+  });
+
   it('updates guest mode ratings after a verified forfeit', async () => {
     const testConnection = await createTestConnection();
     try {

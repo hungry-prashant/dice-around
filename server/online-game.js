@@ -383,6 +383,20 @@ export function attachOnlineGame(io, {
     return room.players.find((player) => player.socketId === socket.id);
   }
 
+  function clearTerminalMatch(socket, session) {
+    const matchIds = new Set([socket.data.matchId, session.roomId].filter(Boolean));
+    for (const matchId of matchIds) {
+      const room = rooms.get(matchId);
+      if (room && (room.status === 'waiting' || room.status === 'playing')) continue;
+
+      if (socket.data.matchId === matchId) {
+        socket.data.matchId = null;
+        socket.leave(matchId);
+      }
+      if (session.roomId === matchId) session.roomId = null;
+    }
+  }
+
   function handleRoll(socket, payload, acknowledge) {
     const requestId = payload?.requestId;
     if (!hasExactFields(payload, ['protocolVersion', 'requestId', 'matchId', 'expectedRevision'])
@@ -558,6 +572,7 @@ export function attachOnlineGame(io, {
 
     const session = await savePrivateRoomDisplayName(socket, payload.displayName, acknowledge, requestId);
     if (!session) return;
+    clearTerminalMatch(socket, session);
     const existingRoom = session.roomId ? rooms.get(session.roomId) : null;
     if (socket.data.matchId || (existingRoom && existingRoom.status !== 'finished' && existingRoom.status !== 'cancelled')) {
       respond(acknowledge, requestId, false, errorResponse('ALREADY_IN_MATCH', 'Leave your current match before creating a room.'));
@@ -651,6 +666,7 @@ export function attachOnlineGame(io, {
       respond(acknowledge, requestId, false, errorResponse('ROOM_NOT_FOUND', 'Private room not found or no longer available.'));
       return;
     }
+    clearTerminalMatch(socket, session);
     if (socket.data.matchId || (session.roomId && session.roomId !== room.id)) {
       respond(acknowledge, requestId, false, errorResponse('ALREADY_IN_MATCH', 'Leave your current match before joining a room.'));
       return;
@@ -812,6 +828,7 @@ export function attachOnlineGame(io, {
       respond(acknowledge, requestId, false, errorResponse('SESSION_NOT_FOUND', 'Guest session is unavailable.'));
       return;
     }
+    clearTerminalMatch(socket, session);
     const existingRoom = session.roomId && rooms.get(session.roomId);
     if (socket.data.matchId || (existingRoom && existingRoom.status !== 'finished' && existingRoom.status !== 'cancelled')) {
       respond(acknowledge, requestId, false, errorResponse('ALREADY_IN_MATCH', 'Leave your current match before searching again.'));
